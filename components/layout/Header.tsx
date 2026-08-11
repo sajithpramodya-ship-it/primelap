@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Heart, ShoppingCart, User } from "lucide-react";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
+import { SearchBar } from "./SearchBar";
 
 const NAV = [
   { href: "/shop", label: "Shop" },
@@ -31,6 +32,7 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-1">
+          <SearchBar />
           <ThemeToggle />
           <Link
             href="/wishlist"

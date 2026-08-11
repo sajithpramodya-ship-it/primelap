@@ -127,3 +127,54 @@ export async function getCategories() {
   if (error) throw error;
   return data;
 }
+
+export async function getRelatedProducts(
+  productId: string,
+  categoryId: string | null,
+  brandId: string | null,
+  limit = 4
+) {
+  const supabase = createClient();
+  let query = supabase
+    .from("products")
+    .select(
+      "*, brand:brands(id,name,slug,logo_url), images:product_images(id,url,alt_text,is_primary,sort_order), inventory:inventory(quantity_available,quantity_reserved)"
+    )
+    .eq("status", "PUBLISHED")
+    .neq("id", productId)
+    .limit(limit);
+
+  // Prefer same category, fall back to same brand if not enough category matches.
+  if (categoryId) query = query.eq("category_id", categoryId);
+  else if (brandId) query = query.eq("brand_id", brandId);
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function getProductsByIds(ids: string[]) {
+  if (ids.length === 0) return [];
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("products")
+    .select(
+      "*, brand:brands(id,name,slug,logo_url), images:product_images(id,url,alt_text,is_primary,sort_order), inventory:inventory(quantity_available,quantity_reserved)"
+    )
+    .eq("status", "PUBLISHED")
+    .in("id", ids);
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function searchProductSuggestions(query: string, limit = 6) {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("products")
+    .select("id, name, slug, price, images:product_images(url,is_primary)")
+    .eq("status", "PUBLISHED")
+    .ilike("name", `%${query}%`)
+    .limit(limit);
+  if (error) throw error;
+  return data ?? [];
+}

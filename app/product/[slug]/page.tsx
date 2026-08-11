@@ -1,11 +1,15 @@
 import { notFound } from "next/navigation";
-import { getProductBySlug } from "@/lib/data/products";
+import { getProductBySlug, getRelatedProducts } from "@/lib/data/products";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { formatLKR, conditionLabel, conditionDescription } from "@/lib/utils/format";
 import { CheckCircle2 } from "lucide-react";
 import { AddToCartForm } from "@/components/cart/AddToCartForm";
 import { productJsonLd, breadcrumbJsonLd } from "@/lib/seo/jsonld";
+import { StockAlertForm } from "@/components/products/StockAlertForm";
+import { FinancingCalculator } from "@/components/products/FinancingCalculator";
+import { ProductCard } from "@/components/products/ProductCard";
+import { TrackRecentlyViewed, RecentlyViewedSection } from "@/components/products/RecentlyViewed";
 
 export async function generateMetadata({ params }: { params: { slug: string } }) {
   const product = await getProductBySlug(params.slug);
@@ -35,6 +39,8 @@ const INSPECTION_FIELDS: [string, string][] = [
 export default async function ProductDetailPage({ params }: { params: { slug: string } }) {
   const product = await getProductBySlug(params.slug);
   if (!product) notFound();
+
+  const relatedProducts = await getRelatedProducts(product.id, product.category_id, product.brand_id);
 
   const inspection = product.inspection?.[0];
   const stock = product.inventory?.[0]?.quantity_available ?? 0;
@@ -68,6 +74,7 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
         }}
       />
       <div className="grid gap-10 md:grid-cols-2">
+        <TrackRecentlyViewed productId={product.id} />
         {/* GALLERY */}
         <div>
           <div className="aspect-square overflow-hidden rounded-2xl border border-border bg-muted">
@@ -128,8 +135,21 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
             {stock > 0 ? `In stock — ${stock} available` : "Out of stock"}
           </p>
 
+          {stock > 0 && (
+            <div className="mt-4">
+              <FinancingCalculator price={product.price} />
+            </div>
+          )}
+
           <div className="mt-6 hidden md:block">
-            <AddToCartForm productId={product.id} inStock={stock > 0} />
+            {stock > 0 ? (
+              <AddToCartForm productId={product.id} inStock={stock > 0} />
+            ) : (
+              <div>
+                <p className="mb-2 text-sm font-medium">Get notified when this is back in stock</p>
+                <StockAlertForm productId={product.id} />
+              </div>
+            )}
           </div>
 
           {product.short_description && (
@@ -185,9 +205,25 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
         </section>
       )}
 
+      {/* RELATED PRODUCTS */}
+      {relatedProducts.length > 0 && (
+        <section className="mt-16 border-t border-border pt-16">
+          <h2 className="mb-6 text-xl font-bold">You Might Also Like</h2>
+          <div className="grid grid-cols-2 gap-5 md:grid-cols-4">
+            {relatedProducts.map((p: any) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* MOBILE STICKY PURCHASE BAR */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background p-4 md:hidden">
-        <AddToCartForm productId={product.id} inStock={stock > 0} compact />
+        {stock > 0 ? (
+          <AddToCartForm productId={product.id} inStock={stock > 0} compact />
+        ) : (
+          <StockAlertForm productId={product.id} />
+        )}
       </div>
     </div>
   );
