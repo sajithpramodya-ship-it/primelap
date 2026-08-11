@@ -161,3 +161,58 @@ export async function updateProduct(productId: string, formData: FormData) {
   revalidatePath(`/admin/products/${productId}`);
   revalidatePath("/admin/products");
 }
+
+export async function addProductImage(productId: string, formData: FormData) {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
+  const url = (formData.get("imageUrl") as string)?.trim();
+  if (!url) throw new Error("Image URL is required");
+  try {
+    new URL(url);
+  } catch {
+    throw new Error("Enter a valid image URL (must start with https://)");
+  }
+
+  const { data: existing } = await supabase
+    .from("product_images")
+    .select("id")
+    .eq("product_id", productId);
+  const isFirst = !existing || existing.length === 0;
+
+  const { error } = await supabase.from("product_images").insert({
+    product_id: productId,
+    url,
+    is_primary: isFirst,
+    sort_order: existing?.length ?? 0,
+  });
+  if (error) throw error;
+
+  revalidatePath(`/admin/products/${productId}`);
+}
+
+export async function removeProductImage(productId: string, imageId: string) {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
+  await supabase.from("product_images").delete().eq("id", imageId);
+  revalidatePath(`/admin/products/${productId}`);
+}
+
+export async function setPrimaryImage(productId: string, imageId: string) {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
+  await supabase.from("product_images").update({ is_primary: false }).eq("product_id", productId);
+  await supabase.from("product_images").update({ is_primary: true }).eq("id", imageId);
+  revalidatePath(`/admin/products/${productId}`);
+}
